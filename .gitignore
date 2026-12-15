@@ -1,0 +1,16 @@
+.vs/
+**/.vs/
+Builds/**/x64/
+Builds/**/x86/
+Builds/**/Debug/
+Builds/**/Release/
+**/x64/
+**/x86/
+**/Debug/
+**/Release/
+*.ilk
+*.pdb
+*.ipch
+*.db
+*.opendb
+*.VC.db

@@ -1,0 +1,47 @@
+# RadioGAGA
+
+A lightweight desktop audio recording, playback, and pitch-tracking utility built with C++ and the JUCE framework.
+
+## Key Features
+
+- **Audio Recording & Playback**: Record live audio input directly to 24-bit WAV files (`RadioGAGA_Recordings`) and load existing audio files for waveform inspection and playback.
+- **Forward & Reverse Playback**: Seamlessly switch between standard forward playback and reversed audio buffers.
+- **Non-Blocking Pitch Analysis**: Autocorrelation-based fundamental frequency ($F_0$) and musical note extraction executed on a dedicated background `std::thread`, keeping the UI responsive with a real-time `Progressing...` status indicator and safe UI state locking.
+- **Interactive Pitch Lane Visualization**: Displays detected pitch contours mapped to musical notes alongside the audio waveform.
+
+## Tech Stack
+
+- **Language**: C++17 / C++20
+- **Framework**: JUCE
+- **IDE / Build**: Visual Studio (Windows)
+
+## Getting Started
+
+### Prerequisites
+- [JUCE](https://juce.com/) (Projucer)
+- Visual Studio 2022 with C++ Desktop Development workload
+
+### Build Instructions
+1. Clone this repository:
+   ```bash
+   git clone [https://github.com/](https://github.com/)<your-username>/RadioGAGA.git
+   cd RadioGAGA
+
+2. Open RadioGAGA.jucer in Projucer and save/export the Visual Studio project if needed.
+
+3. Open the generated .sln file inside Builds/VisualStudio2022/.
+
+4. Select Release (or Debug) configuration and build the solution (Ctrl + Shift + B).
+
+### Roadmap
+1. [ ] Interactive pitch editing and manual note correction
+
+2. [ ] Real-time live pitch monitoring during recording
+
+3. [ ] Cross-platform build support (macOS / Linux)
+
+### Author
+Developed by June Kim (Blue Very Much / 블루베리머치)
+
+### License
+This project is licensed under the MIT License 
