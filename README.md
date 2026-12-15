@@ -19,7 +19,7 @@ A lightweight desktop audio recording, playback, and pitch-tracking utility buil
 
 ### Prerequisites
 - [JUCE](https://juce.com/) (Projucer)
-- Visual Studio 2022 with C++ Desktop Development workload
+- Visual Studio with C++ Desktop Development workload
 
 ### Build Instructions
 1. Clone this repository:
