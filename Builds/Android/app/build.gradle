@@ -6,16 +6,19 @@ android {
     compileSdk(35)
     ndkVersion = ndkVersionString
     namespace = "com.yourcompany.radiogaga"
+
     externalNativeBuild {
         cmake {
-            path("CMakeLists.txt")
+            path = file("../../../CMakeLists.txt")
             version = "3.22.1"
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     signingConfigs {
         juceSigning {
             storeFile(file("${System.properties['user.home']}${File.separator}.android${File.separator}debug.keystore"))
@@ -32,24 +35,38 @@ android {
         targetSdk = 35
         externalNativeBuild {
             cmake {
-                arguments("-DANDROID_TOOLCHAIN=clang", "-DANDROID_PLATFORM=android-24", "-DANDROID_STL=c++_static", "-DANDROID_CPP_FEATURES=exceptions rtti", "-DANDROID_ARM_MODE=arm", "-DANDROID_ARM_NEON=TRUE", "-DANDROID_WEAK_API_DEFS=ON", "-DCMAKE_CXX_STANDARD=17", "-DCMAKE_CXX_EXTENSIONS=OFF")
+                arguments = [
+                        "-DANDROID_TOOLCHAIN=clang",
+                        "-DANDROID_PLATFORM=android-24",
+                        "-DANDROID_STL=c++_shared",
+                        "-DANDROID_CPP_FEATURES=exceptions rtti",
+                        "-DANDROID_ARM_MODE=arm",
+                        "-DANDROID_ARM_NEON=TRUE",
+                        "-DANDROID_WEAK_API_DEFS=ON",
+                        "-DCMAKE_CXX_STANDARD=17",
+                        "-DCMAKE_CXX_EXTENSIONS=OFF",
+                        "-DJUCE_BUILD_HELPER_TOOLS=OFF",
+                        "-DJUCE_JUCEAIDE_PATH=C:/Users/johnny/dsp_test/RadioGAGA/RadioGAGA/build-host/JUCE/tools/extras/Build/juceaide/juceaide_artefacts/Custom/juceaide.exe"
+                ]
             }
         }
     }
 
+
+
     buildTypes {
-         debug {
-             initWith(debug)
-             debuggable(true)
-             jniDebuggable(true)
-             signingConfig = signingConfigs.juceSigning
-         }
-         release {
-             initWith(release)
-             debuggable(false)
-             jniDebuggable(false)
-             signingConfig = signingConfigs.juceSigning
-         }
+        debug {
+            initWith(debug)
+            debuggable(true)
+            jniDebuggable(true)
+            signingConfig = signingConfigs.juceSigning
+        }
+        release {
+            initWith(release)
+            debuggable(false)
+            jniDebuggable(false)
+            signingConfig = signingConfigs.juceSigning
+        }
     }
 
     flavorDimensions("default")
@@ -62,7 +79,7 @@ android {
                 cmake {
                     cFlags("-O0")
                     cppFlags("-O0")
-                    arguments("-DJUCE_BUILD_CONFIGURATION=DEBUG")
+                    arguments = ["-DJUCE_BUILD_CONFIGURATION=DEBUG"]
                 }
             }
 
@@ -73,7 +90,7 @@ android {
                 cmake {
                     cFlags("-O3")
                     cppFlags("-O3")
-                    arguments("-DJUCE_BUILD_CONFIGURATION=RELEASE")
+                    arguments = ["-DJUCE_BUILD_CONFIGURATION=RELEASE"]
                 }
             }
 
@@ -84,19 +101,17 @@ android {
     androidComponents {
         beforeVariants(selector().all(), { variant ->
             variant.enabled = false
-            variant.enabled |= variant.productFlavors*.second.contains ("debug_") && variant.buildType == "debug"
-            variant.enabled |= variant.productFlavors*.second.contains ("release_") && variant.buildType == "release"
+            variant.enabled |= variant.productFlavors*.second.contains("debug_") && variant.buildType == "debug"
+            variant.enabled |= variant.productFlavors*.second.contains("release_") && variant.buildType == "release"
         })
     }
 
     sourceSets {
-        main.java.srcDirs +=
-            ["../../../../../../../../../JUCE/modules/juce_core/native/javacore/init",
-             "../../../../../../../../../JUCE/modules/juce_core/native/javacore/app",
-             "../../../../../../../../../JUCE/modules/juce_gui_basics/native/javaopt/app"]
-
-        main.res.srcDirs +=
-            []
+        main.java.srcDirs += [
+                "C:/JUCE/modules/juce_core/native/javacore/init",
+                "C:/JUCE/modules/juce_core/native/javacore/app",
+                "C:/JUCE/modules/juce_gui_basics/native/javaopt/app"
+        ]
     }
 
     repositories {
@@ -104,8 +119,4 @@ android {
 
     dependencies {
     }
-
-
-
 }
-
