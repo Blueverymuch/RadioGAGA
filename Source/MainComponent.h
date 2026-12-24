@@ -97,6 +97,8 @@ private:
 
     juce::File lastRecordedFile;
 
+    juce::File copyUrlToTempCache (const juce::URL& url, const juce::String& fallbackName);
+
 	// Recording state
     bool isRecording = false;
 

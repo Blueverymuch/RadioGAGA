@@ -1,30 +1,33 @@
 # RadioGAGA
 
-A lightweight desktop audio recording, playback, and pitch-tracking utility built with C++ and the JUCE framework.
+A lightweight audio recording, playback, and pitch-tracking utility built with C++ and the JUCE framework for Windows and Android.
 
 ## Key Features
 
-- **Audio Recording & Playback**: Record live audio input directly to 24-bit WAV files (`RadioGAGA_Recordings`) and load existing audio files for waveform inspection and playback.
+- **Audio Recording & Playback**: Record live audio input directly to 24-bit WAV files (`RadioGAGA_Recordings`) and load existing audio files for waveform inspection, gain/volume control, and WAV export.
 - **Forward & Reverse Playback**: Seamlessly switch between standard forward playback and reversed audio buffers.
 - **Non-Blocking Pitch Analysis**: Autocorrelation-based fundamental frequency ($F_0$) and musical note extraction executed on a dedicated background `std::thread`, keeping the UI responsive with a real-time `Progressing...` status indicator and safe UI state locking.
-- **Interactive Pitch Lane Visualization**: Displays detected pitch contours mapped to musical notes alongside the audio waveform.
+- **Interactive Waveform, Zoom & Pitch Lane**: Displays detected pitch contours mapped to musical notes alongside the waveform, with timeline zoom/pan controls and responsive Portrait/Landscape layout support on mobile.
 
 ## Tech Stack
 
 - **Language**: C++17 / C++20
 - **Framework**: JUCE
-- **IDE / Build**: Visual Studio (Windows)
+- **IDE / Build**: Visual Studio 2022 (Windows), Android Studio / Gradle (Android)
 
 ## Getting Started
 
 ### Prerequisites
 - [JUCE](https://juce.com/) (Projucer)
-- Visual Studio 2022 with C++ Desktop Development workload
+- **Windows**: Visual Studio 2022 with C++ Desktop Development workload
+- **Android**: Android Studio with NDK / CMake and Gradle
 
 ### Build Instructions
+
+#### Windows
 1. Clone this repository:
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/RadioGAGA.git
+   git clone [https://github.com/Blueverymuch/RadioGAGA.git](https://github.com/Blueverymuch/RadioGAGA.git)
    cd RadioGAGA
 
 2. Open RadioGAGA.jucer in Projucer and save/export the Visual Studio project if needed.

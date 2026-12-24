@@ -1,4 +1,5 @@
 ﻿#include "MainComponent.h"
+#include "UiMetrics.h"
 
 MainComponent::MainComponent()
 {
@@ -15,7 +16,7 @@ MainComponent::MainComponent()
     addAndMakeVisible(saveButton);
 
     reverseButton.setClickingTogglesState(true);
-    addAndMakeVisible(reverseButton);
+
 
 
 
@@ -357,7 +358,7 @@ MainComponent::MainComponent()
                 }).detach();
         };
         addAndMakeVisible(readPitchButton);
-        addAndMakeVisible(reverseButton);
+
         addAndMakeVisible(recordButton);
     // 미리보기 버퍼 초기화 + 위 내용은 스피너 추가된거
 
@@ -565,83 +566,211 @@ void MainComponent::loadAudioFile(const juce::File& file)
 
 }
 
+juce::File MainComponent::copyUrlToTempCache (const juce::URL& url, const juce::String& fallbackName)
+{
+    auto stream = url.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress));
+    // 참고: JUCE 버전에서 createInputStream (false)가 막히면 위 옵션으로 교체
+    if (stream == nullptr)
+        return {};
+
+    auto safeName = fallbackName.isNotEmpty() ? fallbackName : url.getFileName();
+    if (safeName.isEmpty())
+        safeName = "radiogaga_import.audio";
+
+    const auto ext = juce::File (safeName).getFileExtension();
+    auto tempDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+            .getChildFile ("RadioGAGA_Cache");
+    tempDir.createDirectory();
+
+    const auto targetFile = tempDir.getChildFile (
+            "import_" + juce::String (juce::Time::currentTimeMillis()) + (ext.isNotEmpty() ? ext : ".bin"));
+
+    juce::FileOutputStream out (targetFile);
+    if (!out.openedOk())
+        return {};
+
+    out.writeFromInputStream (*stream, -1);
+    out.flush();
+    return targetFile.existsAsFile() ? targetFile : juce::File {};
+}
+
+
+
+namespace
+{
+    void layoutButtonRow (juce::Rectangle<int> rowBounds,
+                          const juce::Array<juce::Component*>& buttons,
+                          const radiogaga::ui::Metrics& m)
+    {
+        if (buttons.isEmpty())
+            return;
+
+        const int gap = m.controlGap;
+        const int btnH = m.buttonHeight (rowBounds.getHeight());
+        const int y = rowBounds.getCentreY() - btnH / 2;
+
+        juce::FlexBox fb;
+        fb.flexDirection = juce::FlexBox::Direction::row;
+        fb.justifyContent = juce::FlexBox::JustifyContent::spaceBetween;
+        fb.alignItems = juce::FlexBox::AlignItems::center;
+
+        for (auto* btn : buttons)
+        {
+            if (btn == nullptr) continue;
+            juce::FlexItem item (*btn);
+            item.minHeight = static_cast<float> (btnH);
+            item.height = static_cast<float> (btnH);
+            item.flexGrow = 1.0f;
+            item.margin = juce::FlexItem::Margin (0.0f, static_cast<float> (gap) * 0.5f, 0.0f, static_cast<float> (gap) * 0.5f);
+            fb.items.add (item);
+        }
+
+        auto inner = rowBounds.withHeight (btnH).withY (y);
+        fb.performLayout (inner.toFloat());
+    }
+} // namespace
+
 
 void MainComponent::resized()
 {
+    const float displayScale = 2.5f; // 임시 테스트 상수
+    const auto m = radiogaga::ui::computeMetrics (getLocalBounds(), displayScale);
+    const bool isPortraitMobile = (m.isMobileTouch && m.isPortrait);
 
-    auto area = getLocalBounds().reduced(16);
-    auto topRow = area.removeFromTop(34);
-            
-    //세이브&리버스 기능을 여기에..
-    auto saveButtonBounds = topRow.removeFromRight(76);
-    topRow.removeFromRight(8);
-    auto reverseButtonBounds = topRow.removeFromRight(86);
-    topRow.removeFromRight(12);
+    auto area = getLocalBounds();
+#if JUCE_ANDROID
+    const int statusBarGuard = isPortraitMobile
+                               ? juce::jmax (m.outerPadding, juce::roundToInt (28.0f * displayScale))
+                               : juce::jmax (m.outerPadding, juce::roundToInt (18.0f * displayScale));
+    const int navBarGuard = isPortraitMobile
+                            ? juce::jmax (m.outerPadding, juce::roundToInt (48.0f * displayScale))
+                            : juce::jmax (m.outerPadding, juce::roundToInt (24.0f * displayScale));
+    area.removeFromTop (statusBarGuard);
+    area.removeFromBottom (navBarGuard);
+#endif
+    area = area.reduced (m.outerPadding);
 
-    openButton.setBounds(topRow.removeFromLeft(110));
-    topRow.removeFromLeft(10);
-    infoLabel.setBounds(topRow);
+    // 0. 행 높이 계산 (Landscape에서는 파형+노브 세로 확보를 위해 상한 적용)
+    const int availH   = area.getHeight();
+    const int headerH  = isPortraitMobile
+                         ? juce::jmax (m.headerHeight, m.scaled (72))
+                         : juce::jlimit (m.minTouchSize, juce::roundToInt (availH * 0.20f), m.headerHeight);
+    const int seekH    = isPortraitMobile
+                         ? juce::jmax (30, m.minTouchSize)
+                         : juce::jlimit (32, 44, juce::roundToInt (availH * 0.12f));
+    const int controlH = isPortraitMobile
+                         ? m.buttonHeight (40, m.minTouchSize)
+                         : juce::jlimit (42, 56, juce::roundToInt (availH * 0.16f));
 
-    reverseButton.setBounds(reverseButtonBounds);
-    saveButton.setBounds(saveButtonBounds);
-    //여기까지..
+    // 1. 상단 헤더 (Portrait: 버튼 1줄 + infoLabel 1줄 / Landscape: 1줄)
+    auto headerArea = area.removeFromTop (headerH);
+    area.removeFromTop (isPortraitMobile ? m.sectionGap : juce::jmax (2, m.controlGap / 2));
 
-    auto seekRow = area.removeFromTop(28);
-    currentTimeLabel.setBounds(seekRow.removeFromLeft(52));
-    totalTimeLabel.setBounds(seekRow.removeFromRight(52));
-    seekSlider.setBounds(seekRow.reduced(6, 0));
+    const int topGap = m.controlGap;
+    if (isPortraitMobile)
+    {
+        const int labelH = juce::jlimit (18, 26, m.scaled (20));
+        auto infoArea = headerArea.removeFromBottom (labelH);
+        headerArea.removeFromBottom (juce::jmax (4, topGap / 2));
 
-    area.removeFromTop(18);
+        layoutButtonRow (headerArea, { &openButton, &reverseButton, &saveButton }, m);
 
-    auto controlRow = area.removeFromTop(38);
-    playPauseButton.setBounds(controlRow.removeFromLeft(110));
-    controlRow.removeFromLeft(10);
-    stopButton.setBounds(controlRow.removeFromLeft(90));
-    controlRow.removeFromLeft(10);
-    recordButton.setBounds(controlRow.removeFromLeft(90));
-    controlRow.removeFromLeft(10);
-    readPitchButton.setBounds(controlRow.removeFromLeft(110));
+        infoLabel.setVisible (true);
+        infoLabel.setJustificationType (juce::Justification::centredLeft);
+        infoLabel.setMinimumHorizontalScale (0.75f);
+        infoLabel.setFont (juce::Font (juce::FontOptions (juce::jlimit (11.0f, 14.0f, static_cast<float> (labelH) * 0.65f))));
+        infoLabel.setBounds (infoArea.reduced (4, 0));
+    }
+    else
+    {
+        const int rightW = juce::jmax (m.minTouchSize * 3, headerArea.getWidth() / 5);
+        const int openW  = juce::jmax (m.minTouchSize * 2, headerArea.getWidth() / 8);
 
+        auto rightButtons = headerArea.removeFromRight (rightW);
+        auto openArea     = headerArea.removeFromLeft (openW);
 
-	// Volume 및 Gain 노브 영역 설정
+        headerArea.removeFromLeft (topGap);
+        headerArea.removeFromRight (topGap);
+
+        layoutButtonRow (openArea, { &openButton }, m);
+        layoutButtonRow (rightButtons, { &reverseButton, &saveButton }, m);
+
+        infoLabel.setVisible (true);
+        infoLabel.setJustificationType (juce::Justification::centredLeft);
+        infoLabel.setMinimumHorizontalScale (0.8f);
+        infoLabel.setFont (juce::Font (juce::FontOptions (juce::jlimit (11.0f, 15.0f, static_cast<float> (m.scaled (13))))));
+        infoLabel.setBounds (headerArea);
+    }
+
+    // 2. 시크 바 행
+    auto seekRow = area.removeFromTop (seekH);
+    currentTimeLabel.setBounds (seekRow.removeFromLeft (m.scaled (56)));
+    totalTimeLabel.setBounds (seekRow.removeFromRight (m.scaled (56)));
+    seekSlider.setBounds (seekRow.reduced (m.controlGap, 0));
+
+    area.removeFromTop (isPortraitMobile ? m.sectionGap : juce::jmax (2, m.controlGap / 2));
+
+    // 3. 컨트롤 버튼 행 (Play / Stop / Record / Read Pitch 복구)
+    auto controlRow = area.removeFromTop (controlH);
+    layoutButtonRow (controlRow, { &playPauseButton, &stopButton, &recordButton, &readPitchButton }, m);
+
+    area.removeFromTop (isPortraitMobile ? m.sectionGap : juce::jmax (2, m.controlGap / 2));
+
+    // 4. 노브 + 라벨 헬퍼
     auto updateKnobAndLabels = [](juce::Rectangle<int> slot,
-        juce::Slider& knob,
-        juce::Label& titleLabel,
-        juce::Label& valueLabel)
+                                  juce::Slider& knob,
+                                  juce::Label& titleLabel,
+                                  juce::Label& valueLabel)
+    {
+        const int labelH = juce::jlimit (12, 20, slot.getHeight() / 6);
+        const float fontH = juce::jlimit (9.5f, 14.0f, static_cast<float> (labelH) * 0.78f);
+
+        titleLabel.setFont (juce::Font (juce::FontOptions (fontH)));
+        valueLabel.setFont (juce::Font (juce::FontOptions (fontH)));
+
+        titleLabel.setBounds (slot.removeFromBottom (labelH));
+        valueLabel.setBounds (slot.removeFromBottom (labelH));
+
+        const int knobSide = juce::jmin (slot.getWidth() - 4, slot.getHeight() - 4);
+        if (knobSide >= 20)
         {
-            // 칸 높이에 비례한 라벨 높이 계산 (최소 12px ~ 최대 20px)
-            const int labelH = juce::jlimit(12, 20, slot.getHeight() / 6);
-            const float fontH = juce::jlimit(9.0f, 14.0f, static_cast<float>(labelH) * 0.78f);
+            auto centred = juce::Rectangle<int> (knobSide, knobSide).withCentre (slot.getCentre());
+            knob.setBounds (centred);
+        }
+    };
 
-            titleLabel.setFont(juce::Font(juce::FontOptions(fontH)));
-            valueLabel.setFont(juce::Font(juce::FontOptions(fontH)));
+    // 5. 노브 & 파형 영역 분기
+    if (isPortraitMobile)
+    {
+        const int knobRowH = juce::jlimit (140, 220, area.getHeight() / 4);
+        auto knobArea = area.removeFromBottom (knobRowH);
+        area.removeFromBottom (m.sectionGap);
 
-            // 노브 위에 라벨 두 줄을 두고 나머지 영역에 노브 배치
-            titleLabel.setBounds(slot.removeFromBottom(labelH));
-            valueLabel.setBounds(slot.removeFromBottom(labelH));
-            knob.setBounds(slot.reduced(2));
-        };
+        auto leftKnob  = knobArea.removeFromLeft (knobArea.getWidth() / 2);
+        auto rightKnob = knobArea;
 
-    auto knobArea = area.removeFromRight(180);
-    auto leftKnob = knobArea.removeFromLeft(90);
-    auto rightKnob = knobArea;
+        updateKnobAndLabels (leftKnob, volumeKnob, volumeTitleLabel, volumeValueLabel);
+        updateKnobAndLabels (rightKnob, gainKnob, gainTitleLabel, gainValueLabel);
 
-    updateKnobAndLabels(leftKnob, volumeKnob, volumeTitleLabel, volumeValueLabel);
-    updateKnobAndLabels(rightKnob, gainKnob, gainTitleLabel, gainValueLabel);
-        
-    volumeTitleLabel.setBounds(leftKnob.removeFromBottom(18));
-    volumeValueLabel.setBounds(leftKnob.removeFromBottom(18));
-    volumeKnob.setBounds(leftKnob);
+        waveformBounds = area.reduced (0, m.controlGap);
+    }
+    else
+    {
+        const int knobPanelW = juce::jlimit (150, 220, area.getWidth() * 24 / 100);
+        auto knobArea = area.removeFromRight (knobPanelW);
+        area.removeFromRight (m.controlGap);
 
-    gainTitleLabel.setBounds(rightKnob.removeFromBottom(18));
-    gainValueLabel.setBounds(rightKnob.removeFromBottom(18));
-    gainKnob.setBounds(rightKnob);
+        auto leftKnob  = knobArea.removeFromLeft (knobArea.getWidth() / 2);
+        auto rightKnob = knobArea;
 
-	// 파형 표시 영역 설정
-    waveformBounds = area.reduced(0, 8);
+        updateKnobAndLabels (leftKnob, volumeKnob, volumeTitleLabel, volumeValueLabel);
+        updateKnobAndLabels (rightKnob, gainKnob, gainTitleLabel, gainValueLabel);
 
-    
+        waveformBounds = area.reduced (0, juce::jmax (2, m.controlGap / 2));
+    }
 }
+
+
 
 void MainComponent::timerCallback()
 {
@@ -688,70 +817,85 @@ void MainComponent::pickAudioFile()
         "*.wav;*.mp3");
 
     fileChooser->launchAsync(
-        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-        [this](const juce::FileChooser& fc)
-        {
-            const auto file = fc.getResult();
-            if (!file.existsAsFile())
-                return;
-
-            std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
-            if (reader == nullptr)
+            juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this](const juce::FileChooser& fc)
             {
-                infoLabel.setText("Unsupported or unreadable file: " + file.getFileName(),
-                    juce::dontSendNotification);
-                return;
-            }
+                const auto urlResults = fc.getURLResults();
+                const auto fileResult = fc.getResult();
 
-            stopPlayback();
-            releaseAudioSource();
+                if (urlResults.isEmpty() && !fileResult.existsAsFile())
+                    return;
 
-            
-            const double sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
-            const double lengthSeconds = (sourceSampleRate > 0.0)
-                ? static_cast<double>(reader->lengthInSamples) / sourceSampleRate
-                : 0.0;
+                std::unique_ptr<juce::AudioFormatReader> reader;
+                juce::String displayName;
 
-            // 1. reader가 살아 있을 때 먼저 정방향/역방향 버퍼 생성
-            loadBuffersFromReader(reader.get());
+                if (!urlResults.isEmpty())
+                {
+                    const auto url = urlResults.getReference(0);
+                    displayName = url.getFileName();
+                    if (displayName.isEmpty())
+                        displayName = fileResult.getFileName();
 
-            // 2. 기존 readerSource가 필요하면 소유권 넘기기
-            readerSource = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
+                    if (auto stream = url.createInputStream(false))
+                        reader.reset(formatManager.createReaderFor(std::move(stream)));
+                }
+                else
+                {
+                    displayName = fileResult.getFileName();
+                    reader.reset(formatManager.createReaderFor(fileResult));
+                }
 
-            // 3. 현재 Reverse 토글 상태에 맞춰 초기 소스 선택
-            isReverseEnabled = reverseButton.getToggleState();
-            auto* initialSource = isReverseEnabled ? reverseSource.get() : forwardSource.get();
+                if (reader == nullptr)
+                {
+                    infoLabel.setText("Unsupported or unreadable file: " + displayName,
+                                      juce::dontSendNotification);
+                    return;
+                }
 
-            // 4. 실제 오디오 장치 샘플레이트 기준으로 transportSource 세팅
-            const double deviceSampleRate = (deviceManager.getCurrentAudioDevice() != nullptr)
-                ? deviceManager.getCurrentAudioDevice()->getCurrentSampleRate()
-                : sourceSampleRate;
+                stopPlayback();
+                releaseAudioSource();
 
-            transportSource.stop();
-            transportSource.setSource(initialSource, 0, nullptr, sourceSampleRate, forwardBuffer.getNumChannels());
-            transportSource.prepareToPlay(512, deviceSampleRate);
+                const double sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+                const int numChannels = static_cast<int>(reader->numChannels);
+                const double lengthSeconds = (sourceSampleRate > 0.0)
+                                             ? static_cast<double>(reader->lengthInSamples) / sourceSampleRate
+                                             : 0.0;
 
-            hasPitchAnalysis = false;
-            pitchPoints.clear();
-            readPitchButton.setEnabled(forwardBuffer.getNumSamples() > 0);
+                loadBuffersFromReader(reader.get());
+                readerSource = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
 
-            
-            seekSlider.setRange(0.0, juce::jmax(0.1, lengthSeconds), 0.01);
-            seekSlider.setValue(0.0, juce::dontSendNotification);
-            seekSlider.setEnabled(true);
+                isReverseEnabled = reverseButton.getToggleState();
+                auto* initialSource = isReverseEnabled ? reverseSource.get() : forwardSource.get();
 
-            playPauseButton.setButtonText("Play");
-            playPauseButton.setEnabled(true);
-            stopButton.setEnabled(true);
+                const double deviceSampleRate = (deviceManager.getCurrentAudioDevice() != nullptr)
+                                                ? deviceManager.getCurrentAudioDevice()->getCurrentSampleRate()
+                                                : sourceSampleRate;
 
-            infoLabel.setText(
-                file.getFileName() + "  |  " +
-                juce::String(sourceSampleRate, 0) + " Hz  |  " +
-                juce::String(readerSource->getAudioFormatReader()->numChannels) + " ch",
-                juce::dontSendNotification);
+                transportSource.stop();
+                transportSource.setSource(initialSource, 0, nullptr, sourceSampleRate, forwardBuffer.getNumChannels());
+                transportSource.prepareToPlay(512, deviceSampleRate);
 
-            updateTimeLabels();
-        });
+                hasPitchAnalysis = false;
+                pitchPoints.clear();
+                readPitchButton.setEnabled(forwardBuffer.getNumSamples() > 0);
+
+                seekSlider.setRange(0.0, juce::jmax(0.1, lengthSeconds), 0.01);
+                seekSlider.setValue(0.0, juce::dontSendNotification);
+                seekSlider.setEnabled(true);
+
+                playPauseButton.setButtonText("Play");
+                playPauseButton.setEnabled(true);
+                stopButton.setEnabled(true);
+
+                infoLabel.setText(
+                        displayName + "  |  " +
+                        juce::String(sourceSampleRate, 0) + " Hz  |  " +
+                        juce::String(numChannels) + " ch",
+                        juce::dontSendNotification);
+
+                updateTimeLabels();
+            });
+
 }
 
 void MainComponent::togglePlayPause()
