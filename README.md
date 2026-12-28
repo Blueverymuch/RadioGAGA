@@ -13,7 +13,7 @@ A lightweight audio recording, playback, and pitch-tracking utility built with C
 
 - **Language**: C++17 / C++20
 - **Framework**: JUCE
-- **IDE / Build**: Visual Studio 2022 (Windows), Android Studio / Gradle (Android)
+- **IDE / Build**: Visual Studio 2026 (Windows), Android Studio / Gradle (Android)
 
 ## Getting Started
 
